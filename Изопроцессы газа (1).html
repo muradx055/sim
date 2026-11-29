@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5,user-scalable=yes">
+<title>Изопроцессы газа</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%22-80 -68 160 136%22 style=%22color:%23185FA5%22%3E%3Cg fill=%22none%22 stroke=%22currentColor%22 stroke-width=%222.6%22%3E%3Cellipse rx=%2272%22 ry=%2225%22/%3E%3Cellipse rx=%2272%22 ry=%2225%22 transform=%22rotate%2860%29%22/%3E%3Cellipse rx=%2272%22 ry=%2225%22 transform=%22rotate%28120%29%22/%3E%3C/g%3E%3Cg fill=%22currentColor%22%3E%3Ccircle cx=%2272%22 r=%226%22/%3E%3Ccircle cx=%2272%22 r=%226%22 transform=%22rotate%2860%29%22/%3E%3Ccircle cx=%2272%22 r=%226%22 transform=%22rotate%28120%29%22/%3E%3Ccircle r=%2231%22/%3E%3C/g%3E%3Ctext y=%229%22 text-anchor=%22middle%22 font-size=%2225%22 font-weight=%22600%22 fill=%22%23fff%22 font-family=%22Segoe UI,Roboto,Arial,sans-serif%22%3E%D0%9C%D0%A5%3C/text%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0d1326;color:#eaf0ff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:14px 14px 30px}
+a.back{color:#6ea8ff;text-decoration:none;font-size:14px}
+h1{font-size:22px;margin:8px 0 12px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tabs button{flex:1;min-width:0;padding:11px 2px;border-radius:12px;border:1px solid #2a3566;background:#151d3a;color:#cdd8ff;font-size:12.5px;font-weight:600}
+.tabs button.on{background:#2f5fd0;border-color:#6ea8ff;color:#fff}
+.say{background:#151d3a;border:1px solid #2a3566;border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:15px;line-height:1.45;color:#cdd8ff}
+.say b{color:#fff}
+.ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.ctl button{padding:11px 14px;border-radius:12px;border:0;background:#2f5fd0;color:#fff;font-size:15px;font-weight:600}
+.ctl label{font-size:14px;color:#9aa8d4}
+.ctl input{flex:1 1 160px;height:36px;accent-color:#6ea8ff}
+.row{display:flex;flex-wrap:wrap;gap:12px}
+.box{flex:1 1 300px;min-width:0;background:#151d3a;border:1px solid #2a3566;border-radius:14px;padding:10px}
+.cap{font-size:13px;color:#9aa8d4;margin:0 2px 6px}
+canvas{width:100%;display:block}
+.vals{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.v{border-radius:12px;padding:8px 4px;text-align:center;border:2px solid;font-size:13px}
+.v small{display:block;font-size:12px;color:#cdd8ff}
+.v strong{font-size:21px;color:#fff}
+.v.ch{border-color:#ff9f43;background:#2a2118}
+.v.ct{border-color:#3ecf8e;background:#102620}
+
+  .ttl{display:flex;align-items:center;gap:10px;margin:8px 2px 10px}
+  .ttl h1{margin:0}
+  .logo{height:44px;width:auto;flex:none;color:#6ea8ff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="index.html">← Все симуляции</a>
+  <div class="ttl"><svg class="logo" viewBox="-80 -68 160 136" role="img" aria-label="Логотип: атом с монограммой МХ"><g fill="none" stroke="currentColor" stroke-width="2.6"><ellipse rx="72" ry="25"/><ellipse rx="72" ry="25" transform="rotate(60)"/><ellipse rx="72" ry="25" transform="rotate(120)"/></g><g fill="currentColor"><circle cx="72" r="6"/><circle cx="72" r="6" transform="rotate(60)"/><circle cx="72" r="6" transform="rotate(120)"/><circle r="31"/></g><text y="9" text-anchor="middle" font-size="25" font-weight="600" fill="#fff" font-family="Segoe UI,Roboto,Arial,sans-serif">МХ</text></svg><h1>Изопроцессы газа</h1></div>
+  <div class="tabs" id="tabs">
+    <button data-m="iso" class="on">Изотермический</button>
+    <button data-m="bar">Изобарный</button>
+    <button data-m="chor">Изохорный</button>
+  </div>
+  <div class="say" id="say"></div>
+  <div class="ctl">
+    <button id="play">▶ Запустить</button>
+    <label id="lab" for="sl"></label>
+    <input type="range" id="sl">
+  </div>
+  <div class="row">
+    <div class="box"><div class="cap">Газ в цилиндре. Цвет и скорость молекул зависят от температуры.</div><canvas id="cyl"></canvas></div>
+    <div class="box"><div class="cap" id="gcap"></div><canvas id="gr"></canvas></div>
+  </div>
+  <div class="vals"><div class="v" id="bp"></div><div class="v" id="bV"></div><div class="v" id="bT"></div></div>
+  <div class="say" id="law"></div>
+</div>
+<script>
+(function(){
+var C=2/3,N=44,mode='iso',x=2,tg=2,playing=false,dir=1,last=0;
+var DPR=window.devicePixelRatio||1;
+var $=function(i){return document.getElementById(i)};
+var cv=$('cyl'),gr=$('gr'),cx=cv.getContext('2d'),gx=gr.getContext('2d'),sl=$('sl');
+var M={
+ iso:{lo:0.8,hi:4.5,st:0.01,x0:2,lab:'Объём V, л',
+  cap:'График p(V): гипербола. Оранжевая точка — состояние газа сейчас.',
+  say:'<b>Температура не меняется</b> (300 К, цилиндр стоит в воде). Меняй объём: давление меняется тоже. <b>Обратная пропорция:</b> объём в 2 раза меньше — давление в 2 раза больше. Закон Бойля — Мариотта.'},
+ bar:{lo:200,hi:600,st:1,x0:300,lab:'Температура T, К',
+  cap:'График V(T): прямая линия. Пунктир — продолжение до нуля.',
+  say:'<b>Давление не меняется</b> (на поршне лежит груз). Нагревай газ: молекулы летят быстрее, поршень поднимается. <b>Прямая пропорция:</b> температура в 2 раза больше — объём в 2 раза больше. Закон Гей-Люссака.'},
+ chor:{lo:200,hi:600,st:1,x0:300,lab:'Температура T, К',
+  cap:'График p(T): прямая линия. Пунктир — продолжение до нуля.',
+  say:'<b>Объём не меняется</b> (поршень закреплён упорами). Нагревай газ: молекулы сильнее бьют по стенкам, давление растёт. <b>Прямая пропорция:</b> температура в 2 раза больше — давление в 2 раза больше. Закон Шарля.'}
+};
+var K={iso:{p:0,V:0,T:1},bar:{p:1,V:0,T:0},chor:{p:0,V:1,T:0}};
+function st(m,v){
+ if(m==='iso')return{T:300,V:v,p:C*300/v};
+ if(m==='bar')return{p:100,T:v,V:C*v/100};
+ return{V:2,T:v,p:C*v/2};
+}
+function hue(T){return Math.max(0,Math.min(215,215-(T-200)/400*215))}
+function col(k){return K[mode][k]?'#3ecf8e':'#ff9f43'}
+var mol=[];
+for(var i=0;i<N;i++){var a=Math.random()*6.283;mol.push({u:Math.random(),w:Math.random(),dx:Math.cos(a),dy:Math.sin(a),f:0.7+Math.random()*0.6});}
+function fit(c,h){var w=c.clientWidth;c.width=Math.round(w*DPR);c.height=Math.round(h*DPR);c.style.height=h+'px';c.getContext('2d').setTransform(DPR,0,0,DPR,0,0)}
+
+function drawCyl(s,w,h,dt){
+ var g=cx,L=w*0.22,R=w*0.66,B=h-50,Tp=14,Hf=B-Tp,Wg=R-L,py=B-s.V/5*Hf,Hg=B-py,sp=150*Math.sqrt(s.T/300);
+ g.clearRect(0,0,w,h);
+ g.fillStyle=mode==='iso'?'#2b6cb0':'hsl('+hue(s.T)+',80%,42%)';
+ g.fillRect(L-8,B+4,Wg+16,26);
+ g.fillStyle='#fff';g.font='600 13px system-ui,sans-serif';g.textAlign='center';
+ g.fillText(mode==='iso'?'Термостат: 300 К':'Нагреватель: '+Math.round(s.T)+' К',(L+R)/2,B+22);
+ g.fillStyle='rgba(110,168,255,.09)';g.fillRect(L,py,Wg,Hg);
+ g.fillStyle='hsl('+hue(s.T)+',90%,62%)';
+ mol.forEach(function(m){
+  m.u+=m.dx*m.f*sp*dt/Wg;m.w+=m.dy*m.f*sp*dt/Hg;
+  if(m.u<0){m.u=-m.u;m.dx=Math.abs(m.dx)}else if(m.u>1){m.u=2-m.u;m.dx=-Math.abs(m.dx)}
+  if(m.w<0){m.w=-m.w;m.dy=Math.abs(m.dy)}else if(m.w>1){m.w=2-m.w;m.dy=-Math.abs(m.dy)}
+  g.beginPath();g.arc(L+m.u*Wg,B-m.w*Hg,4,0,6.283);g.fill();
+ });
+ g.strokeStyle='#9aa8d4';g.lineWidth=4;g.beginPath();g.moveTo(L,Tp);g.lineTo(L,B);g.lineTo(R,B);g.lineTo(R,Tp);g.stroke();
+ g.fillStyle='#cdd8ff';g.fillRect(L+2,py-8,Wg-4,8);g.fillRect((L+R)/2-3,Tp,6,py-8-Tp);
+ g.font='12px system-ui,sans-serif';
+ if(mode==='bar'){
+  g.fillStyle='#7886b8';g.fillRect(L+8,py-26,Wg/2-18,18);g.fillRect((L+R)/2+10,py-26,Wg/2-18,18);
+  g.fillStyle='#fff';g.fillText('груз',L+8+(Wg/2-18)/2,py-13);g.fillText('груз',(L+R)/2+10+(Wg/2-18)/2,py-13);
+ }
+ if(mode==='chor'){
+  g.fillStyle='#ff6b6b';g.fillRect(L-6,py-16,14,8);g.fillRect(R-8,py-16,14,8);
+  g.fillStyle='#ff9b9b';g.textAlign='left';g.fillText('упор',R+8,py-8);
+ }
+ g.strokeStyle=col('V');g.lineWidth=2;g.beginPath();g.moveTo(L-14,py);g.lineTo(L-14,B);g.moveTo(L-19,py);g.lineTo(L-9,py);g.moveTo(L-19,B);g.lineTo(L-9,B);g.stroke();
+ g.fillStyle=col('V');g.font='600 13px system-ui,sans-serif';g.textAlign='right';
+ g.fillText(s.V.toFixed(2)+' л',L-22,(py+B)/2+4);
+ var gx0=R+44,bh=Math.min(1,s.p/250)*Hf;
+ g.strokeStyle='#9aa8d4';g.lineWidth=2;g.strokeRect(gx0,Tp,22,Hf);
+ g.fillStyle=col('p');g.fillRect(gx0+2,B-bh,18,bh);
+ g.fillStyle='#cdd8ff';g.font='12px system-ui,sans-serif';g.textAlign='center';
+ g.fillText('давление',gx0+11,Tp-2);
+ g.fillStyle=col('p');g.font='600 13px system-ui,sans-serif';g.fillText(Math.round(s.p)+' кПа',gx0+11,B+22);
+}
+
+function drawGr(s,w,h){
+ var g=gx,A={iso:['V, л','p, кПа',5,250],bar:['T, К','V, л',700,5],chor:['T, К','p, кПа',700,250]}[mode];
+ var l=48,r=14,t=26,b=34,pw=w-l-r,ph=h-t-b,i;
+ function X(v){return l+v/A[2]*pw}
+ function Y(v){return t+ph-v/A[3]*ph}
+ function f(v){return mode==='iso'?C*300/v:mode==='bar'?C*v/100:C*v/2}
+ function path(a,z){g.beginPath();for(var k=0;k<=60;k++){var v=a+(z-a)*k/60;if(k)g.lineTo(X(v),Y(f(v)));else g.moveTo(X(v),Y(f(v)))}g.stroke()}
+ g.clearRect(0,0,w,h);
+ g.strokeStyle='#2a3566';g.fillStyle='#9aa8d4';g.lineWidth=1;g.font='12px system-ui,sans-serif';
+ var sx=mode==='iso'?1:200,sy=mode==='bar'?1:50;
+ g.textAlign='center';
+ for(i=0;i<=A[2];i+=sx){g.beginPath();g.moveTo(X(i),t);g.lineTo(X(i),t+ph);g.stroke();g.fillText(i,X(i),t+ph+15)}
+ g.textAlign='right';
+ for(i=0;i<=A[3];i+=sy){g.beginPath();g.moveTo(l,Y(i));g.lineTo(l+pw,Y(i));g.stroke();g.fillText(i,l-6,Y(i)+4)}
+ g.strokeStyle='#cdd8ff';g.lineWidth=2;g.beginPath();g.moveTo(l,t);g.lineTo(l,t+ph);g.lineTo(l+pw,t+ph);g.stroke();
+ g.fillStyle='#eaf0ff';g.font='600 13px system-ui,sans-serif';g.textAlign='center';g.fillText(A[0],l+pw/2,h-6);
+ g.textAlign='left';g.fillText(A[1],l,t-10);
+ var m=M[mode],a0=mode==='iso'?0.8:0.001;
+ g.setLineDash([5,5]);g.strokeStyle='#4a5a99';g.lineWidth=2;path(a0,A[2]);g.setLineDash([]);
+ g.strokeStyle='#6ea8ff';g.lineWidth=3.5;path(m.lo,m.hi);
+ var vx=mode==='iso'?s.V:s.T,vy=mode==='bar'?s.V:s.p;
+ g.setLineDash([4,4]);g.strokeStyle='#ff9f43';g.lineWidth=1.5;
+ g.beginPath();g.moveTo(X(vx),Y(vy));g.lineTo(X(vx),t+ph);g.moveTo(X(vx),Y(vy));g.lineTo(l,Y(vy));g.stroke();g.setLineDash([]);
+ g.fillStyle='#ff9f43';g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(X(vx),Y(vy),7,0,6.283);g.fill();g.stroke();
+}
+
+function setV(id,lab,val,unit,k){
+ var c=K[mode][k];
+ $(id).className='v '+(c?'ct':'ch');
+ $(id).innerHTML='<small>'+lab+'</small><strong>'+val+'</strong> '+unit+'<small>'+(c?'🔒 не меняется':'↕ меняется')+'</small>';
+}
+function law(s){
+ if(mode==='iso')return'<b>p · V = '+(s.p*s.V).toFixed(0)+' кПа·л</b> — это число не меняется. Объём меньше — давление больше.';
+ if(mode==='bar')return'<b>V / T = '+(s.V/s.T).toFixed(4)+' л/К</b> — это число не меняется. Температура больше — объём больше.';
+ return'<b>p / T = '+(s.p/s.T).toFixed(3)+' кПа/К</b> — это число не меняется. Температура больше — давление больше.';
+}
+function setMode(k){
+ mode=k;var m=M[k];playing=false;dir=1;tg=x=m.x0;
+ sl.min=m.lo;sl.max=m.hi;sl.step=m.st;sl.value=x;
+ $('lab').textContent=m.lab;$('say').innerHTML=m.say;$('gcap').textContent=m.cap;$('play').textContent='▶ Запустить';
+ var bs=$('tabs').children;for(var j=0;j<bs.length;j++)bs[j].className=bs[j].getAttribute('data-m')===k?'on':'';
+}
+$('tabs').addEventListener('click',function(e){var k=e.target.getAttribute('data-m');if(k)setMode(k)});
+$('play').addEventListener('click',function(){playing=!playing;this.textContent=playing?'⏸ Пауза':'▶ Запустить'});
+sl.addEventListener('input',function(){tg=parseFloat(sl.value);playing=false;$('play').textContent='▶ Запустить'});
+
+function frame(t){
+ var dt=Math.min(0.05,(t-last)/1000||0);last=t;
+ var m=M[mode];
+ if(playing){tg+=dir*(m.hi-m.lo)/7*dt;if(tg>=m.hi){tg=m.hi;dir=-1}else if(tg<=m.lo){tg=m.lo;dir=1}sl.value=tg}
+ x+=(tg-x)*(1-Math.exp(-dt*1.1));
+ var s=st(mode,x),cw=cv.clientWidth,gw=gr.clientWidth;
+ if(cv.width!==Math.round(cw*DPR)||gr.width!==Math.round(gw*DPR)){fit(cv,320);fit(gr,300)}
+ drawCyl(s,cw,320,dt);drawGr(s,gw,300);
+ setV('bp','Давление p',Math.round(s.p),'кПа','p');
+ setV('bV','Объём V',s.V.toFixed(2),'л','V');
+ setV('bT','Температура T',Math.round(s.T),'К','T');
+ $('law').innerHTML=law(s);
+ requestAnimationFrame(frame);
+}
+setMode('iso');
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
