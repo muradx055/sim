@@ -101,6 +101,19 @@
   .ttl{display:flex;align-items:center;gap:10px;margin:8px 2px 10px}
   .ttl h1{margin:0}
   .logo{height:44px;width:auto;flex:none;color:#6ea8ff}
+
+  .tasktop{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;position:relative;z-index:3}
+  .errbox{font-size:12px;color:#b9c7ee;flex:none;text-align:left}
+  .errbox summary{cursor:pointer;white-space:nowrap;padding:6px 9px;border:1px solid #3a4a8c;border-radius:8px;background:#151d3a;list-style:none}
+  .errbox summary::-webkit-details-marker{display:none}
+  .errbox summary::after{content:' ▾'}.errbox[open] summary::after{content:' ▴'}
+  .errrows{padding:8px 10px;background:#151d3a;border:1px solid #3a4a8c;border-radius:9px;margin-top:4px;min-width:145px}
+  .errrow{display:flex;justify-content:space-between;gap:14px;line-height:1.7}
+  .errrow strong,.errcount{color:#ffbe83}.errrow .zero{color:#9df0b8}
+  .miwrap{display:flex;align-items:flex-start;gap:6px;background:#151d3a;border:1px solid #2a3566;border-radius:14px;margin-bottom:10px;padding-right:8px}
+  .miwrap .mi{margin:0;border:0;background:transparent;flex:1;min-width:0;padding:12px 8px 12px 12px}
+  .miwrap .errbox{margin-top:12px}.miwrap .errrows{min-width:0;position:absolute;right:0;z-index:4;min-width:150px;box-shadow:0 4px 15px #0006}.miwrap{position:relative}
+  .tasktop .errrows{position:absolute;right:0;box-shadow:0 4px 15px #0006}
 </style>
 </head>
 <body>
@@ -116,7 +129,7 @@
   </div>
 
   <div id="task" hidden>
-    <button class="back" id="toMenu">← К списку задач</button>
+    <div class="tasktop"><button class="back" id="toMenu">← К списку задач</button><details class="errbox" id="taskErrors"><summary>Ошибки: 0</summary><div class="errrows"></div></details></div>
     <div class="ttl"><svg class="logo" viewBox="-80 -68 160 136" role="img" aria-label="Логотип: атом с монограммой МХ"><g fill="none" stroke="currentColor" stroke-width="2.6"><ellipse rx="72" ry="25"/><ellipse rx="72" ry="25" transform="rotate(60)"/><ellipse rx="72" ry="25" transform="rotate(120)"/></g><g fill="currentColor"><circle cx="72" r="6"/><circle cx="72" r="6" transform="rotate(60)"/><circle cx="72" r="6" transform="rotate(120)"/><circle r="31"/></g><text y="9" text-anchor="middle" font-size="25" font-weight="600" fill="#fff" font-family="Segoe UI,Roboto,Arial,sans-serif">МХ</text></svg><h1 id="tTitle"></h1></div>
     <div class="cond"><div class="lab">Задача</div><div id="condText"></div></div>
     <div class="bar" id="bar"></div>
@@ -210,6 +223,26 @@ function pow10Msg(t, correct){
 var T = null, st = null, cur = null, stages = [], makers = [], PROG = {};
 function loadProg(){ try{ PROG = JSON.parse(localStorage.getItem('konstruktor.temperature.v1') || '{}') || {}; }catch(e){ PROG = {}; } }
 function saveProg(){ try{ localStorage.setItem('konstruktor.temperature.v1', JSON.stringify(PROG)); }catch(e){} }
+var ERR = {};
+try { ERR = JSON.parse(localStorage.getItem('konstruktor.temperature.errors.v1') || '{}') || {}; } catch(e){}
+function errorRows(box, record){
+  box.querySelector('summary').textContent = 'Ошибки: ' + record.errors;
+  var rows = box.querySelector('.errrows'); rows.innerHTML = '';
+  Object.keys(record.by).forEach(function(k){
+    var r = el('div','errrow'); r.appendChild(el('span','',k));
+    r.appendChild(el('strong',record.by[k] ? '' : 'zero',String(record.by[k]))); rows.appendChild(r);
+  });
+}
+function recordError(){
+  var key = stg(st.stage).title;
+  st.errors++; st.by[key] = (st.by[key] || 0) + 1;
+  errorRows($('taskErrors'),st);
+}
+function saveErrors(){
+  ERR[T.idx] = {errors:st.errors,by:Object.assign({},st.by)};
+  try{localStorage.setItem('konstruktor.temperature.errors.v1',JSON.stringify(ERR));}catch(e){}
+}
+
 
 function say(msg, cls){
   var f = $('fb'); if (!f) return;
@@ -232,12 +265,12 @@ function mkSlot(kind, check, expect){
 function flashBad(node){ node.classList.remove('bad'); void node.offsetWidth; node.classList.add('bad'); setTimeout(function(){ node.classList.remove('bad'); }, 600); }
 function place(slot, text, kind){
   if (!cur || slot.filled || cur.done) return;
-  if (kind !== slot.kind){ st.errors++; flashBad(slot.el); say('В эту ячейку нужно поставить ' + ACC[slot.kind] + '.', 'bad'); return; }
+  if (kind !== slot.kind){ recordError(); flashBad(slot.el); say('В эту ячейку нужно поставить ' + ACC[slot.kind] + '.', 'bad'); return; }
   var r = slot.check(text);
   if (r.ok){
     slot.filled = true; slot.el.textContent = text; slot.el.classList.add('ok');
     say(r.msg || 'Верно!', 'ok'); checkStageDone();
-  } else { st.errors++; flashBad(slot.el); say(r.msg, 'bad'); }
+  } else { recordError(); flashBad(slot.el); say(r.msg, 'bad'); }
 }
 function checkStageDone(){
   if (!cur.slots.every(function(s){ return s.filled; })) return;
@@ -531,7 +564,7 @@ function stageCalc(k){
           cur.numOk = true; inp.value = s.text; inp.classList.add('ok'); inp.disabled = true; btn.disabled = true;
           say('Верно: ' + expr + ' = ' + s.text + '.', 'ok'); checkStageDone();
         } else {
-          st.errors++; cur.wrongNum++; flashBad(inp);
+          recordError(); cur.wrongNum++; flashBad(inp);
           var m, near = function(v){ return isFinite(v) && Math.abs(x - v) <= 0.02 * Math.abs(v); };
           if (T.steps[k].op === '/' && near(opv(B.si.v, '/', A.si.v))) m = 'Ты разделил(а) наоборот. Проверь, что делим на что: ' + expr + '.';
           else if (s.op === '/' && near(A.si.v * B.si.v)) m = 'Ты умножил(а), а нужно делить: ' + expr + '.';
@@ -614,6 +647,8 @@ function goStage(n){
   st.stage = n; st.hintLvl = 0; st.selected = null;
   cur = {slots:[], done:false, extra:null};
   var info = stg(n);
+  if (!(info.title in st.by)) st.by[info.title] = 0;
+  errorRows($('taskErrors'),st);
   var blk = el('div', 'blk'); blk.appendChild(el('div', 'lbl', info.lbl));
   var box = el('div', ''); blk.appendChild(box);
   var old = $('fb'); if (old && old.parentNode) old.parentNode.removeChild(old);
@@ -631,12 +666,13 @@ function goStage(n){
 }
 function openTask(i){
   T = prepare(TASKS[i]); T.idx = i;
-  st = {stage:0, errors:0, hints:0, hintLvl:0, selected:null, finished:false};
+  st = {stage:0, errors:0, by:{}, hints:0, hintLvl:0, selected:null, finished:false};
   stages = buildStages();
   $('menu').hidden = true; $('task').hidden = false; $('panel').hidden = false;
   $('tTitle').textContent = 'Задача ' + (i + 1) + ' из ' + TASKS.length + ' · ' + T.tag;
   $('condText').innerHTML = T.html;
   $('nb').innerHTML = '';
+  $('taskErrors').open = false;
   goStage(0);
   window.scrollTo(0, 0);
 }
@@ -647,12 +683,11 @@ function toMenu(){
 function finish(){
   st.finished = true;
   var ofb = $('fb'); if (ofb && ofb.parentNode) ofb.parentNode.removeChild(ofb);
-  var stars = st.errors <= 2 && st.hints <= 1 ? 3 : st.errors <= stages.length ? 2 : 1;
-  if (!PROG[T.idx] || PROG[T.idx] < stars) PROG[T.idx] = stars; saveProg();
+  saveErrors();
   var fin = T.final;
   var f = el('div', 'final'), more = T.idx < TASKS.length - 1;
   f.innerHTML = '<b class="big">🎉 Задача решена!</b>Ответ: <b>' + fin.l + ' = ' + fin.text + ' ' + fin.u + '</b>' +
-    '<div class="stars">' + '★'.repeat(stars) + '☆'.repeat(3 - stars) + '</div>Ошибок: ' + st.errors + ', подсказок: ' + st.hints + '.' +
+    '<div>Ошибок: ' + st.errors + ', подсказок: ' + st.hints + '.</div>' +
     (T.note ? '<div class="note2">' + T.note + '</div>' : '') +
     '<div class="acts">' + (more ? '<button class="btn pri" id="goNext">Следующая задача →</button>' : '') +
     '<button class="btn" id="again">Решить заново</button><button class="btn" id="goMenu">К списку задач</button></div>';
@@ -669,10 +704,14 @@ function renderMenu(){
   TASKS.forEach(function(t, i){
     var b = el('button', 'mi'); b.type = 'button';
     var hue = Math.round(130 - i * 13);
-    var s = PROG[i] || 0;
-    b.innerHTML = '<span class="no" style="background:hsl(' + hue + ',70%,62%)">' + (i + 1) + '</span><span class="tt"><b>' + t.tag + '</b><span>Уровень ' + (i<5?'I · 1 действие':i<8?'II · 2 действия':'III · 3 действия') + '</span></span><span class="stars">' + (s ? '★'.repeat(s) + '☆'.repeat(3 - s) : '') + '</span>';
+    var record = ERR[i];
+    b.innerHTML = '<span class="no" style="background:hsl(' + hue + ',70%,62%)">' + (i + 1) + '</span><span class="tt"><b>' + t.tag + '</b><span>Уровень ' + (i<5?'I · 1 действие':i<8?'II · 2 действия':'III · 3 действия') + '</span></span>';
     b.addEventListener('click', function(){ openTask(i); });
-    h.appendChild(b);
+    var wrap = el('div','miwrap'); wrap.appendChild(b);
+    if (record){
+      var d = el('details','errbox'); d.innerHTML = '<summary></summary><div class="errrows"></div>'; errorRows(d,record); wrap.appendChild(d);
+    } else if (PROG[i]) { var old = el('span','errbox','Решено'); old.style.marginTop='16px'; wrap.appendChild(old); }
+    h.appendChild(wrap);
   });
 }
 
